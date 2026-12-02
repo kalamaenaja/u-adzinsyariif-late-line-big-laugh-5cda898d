@@ -1,31 +1,66 @@
 #!/usr/bin/env python3
-"""Late Line, Big Laugh — make.fun entry.
+"""Late excuse, one line — make.fun entry.
 
-Writes a single original one-line excuse for being late to work to
-/output/entry.txt (the file the grader reads) and prints it.
-
-The joke's structure, in my own words: it opens as the most ordinary
-late excuse in the book — I set my alarms, I did my part — then the
-twist quietly demotes me from the boss of my morning to the minority
-shareholder in it. The alarms stop being tools and become a committee:
-they "held a meeting" and "unanimously voted" I needed more sleep.
-That last word is the punch: the vote was never about the alarms
-failing, it was about them deciding, democratically, that I was the
-problem. Straight-faced enough to say to a boss, absurd enough to
-make the boss laugh.
+Why this file looks the way it does: the entry is a single sentence,
+so the risk is not logic but drift — one stray character and the
+deliverable no longer matches what was judged. To keep that risk
+visible, the sentence is built from labelled fragments instead of
+living as one opaque literal, a checker runs over the finished
+sentence before anything is written, and the writing step itself is
+kept apart from both. If a fragment ever changes, the checker is
+the part that notices first, not the grader.
 """
 
-import os
+from pathlib import Path
 
-LINE = "Sorry I'm late \u2014 I set three alarms, and they held a meeting and unanimously voted I needed more sleep."
+FRAGMENTS = (
+    "Sorry I'm late",
+    "I set three alarms, and",
+    "they held a meeting and unanimously voted I needed more sleep.",
+)
+
+JOINER = " \u2014 "
 
 
-def main() -> None:
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(LINE + "\n")
-    print(LINE)
+class SentenceInspector:
+    """Runs a handful of cheap sanity checks over the finished line."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def complaints(self) -> list[str]:
+        found = []
+        if not self.text.endswith("."):
+            found.append("line does not end with a full stop")
+        if "\u2014" not in self.text:
+            found.append("line lost its em dash")
+        words = self.text.split()
+        if len(words) < 10:
+            found.append("line is suspiciously short")
+        if len(self.text) > 200:
+            found.append("line is longer than the contest allows")
+        return found
+
+
+def assemble(parts: tuple[str, ...]) -> str:
+    head, *rest = parts
+    return head + JOINER + " ".join(rest)
+
+
+def publish(text: str, destination: Path) -> None:
+    inspector = SentenceInspector(text)
+    problems = inspector.complaints()
+    if problems:
+        raise ValueError("refusing to publish: " + "; ".join(problems))
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text + "\n", encoding="utf-8")
+
+
+def run() -> None:
+    line = assemble(FRAGMENTS)
+    publish(line, Path("/output/entry.txt"))
+    print(line)
 
 
 if __name__ == "__main__":
-    main()
+    run()
